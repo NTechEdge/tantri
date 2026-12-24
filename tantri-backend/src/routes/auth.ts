@@ -9,6 +9,7 @@ import {
   type AuthRequest,
 } from '../lib/auth';
 import { sendOtpEmail } from '../lib/mailer';
+import { getOtpConfig } from '../lib/store-helpers';
 import { Otp, User } from '../models';
 
 export const authRouter = Router();
@@ -16,30 +17,53 @@ export const authRouter = Router();
 authRouter.post('/auth/request-otp', async (req, res, next) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const phone = String(req.body.phone || '').trim().replace(/[\s-]/g, '').slice(0, 20);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       return res.status(400).json({ error: 'Enter a valid email address' });
     }
-
-    const last = await Otp.findOne({ email }).sort({ createdAt: -1 }).lean();
-    if (last?.createdAt && Date.now() - new Date(last.createdAt).getTime() < 45_000) {
-      return res
-        .status(429)
-        .json({ error: 'Please wait 45 seconds before requesting another code' });
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Please enter your name' });
+    }
+    if (phone && !/^(\+?88)?01[3-9]\d{8}$/.test(phone)) {
+      return res.status(400).json({ error: 'Enter a valid mobile number or leave it empty' });
     }
 
-    const hourly = await Otp.countDocuments({
-      email,
-      createdAt: { $gt: new Date(Date.now() - 3_600_000) },
-    });
-    if (hourly >= 6) {
-      return res.status(429).json({ error: 'Too many codes requested. Try again later.' });
+    const ip = String(req.ip || req.socket.remoteAddress || '').slice(0, 80);
+    const otpCfg = await getOtpConfig();
+    const last = await Otp.findOne({ email }).sort({ createdAt: -1 }).lean();
+    if (
+      otpCfg.resend_wait_seconds > 0 &&
+      last?.createdAt &&
+      Date.now() - new Date(last.createdAt).getTime() < otpCfg.resend_wait_seconds * 1000
+    ) {
+      return res.status(429).json({
+        error: `Please wait ${otpCfg.resend_wait_seconds} seconds before requesting another code`,
+      });
+    }
+
+    const dayAgo = new Date(Date.now() - 86_400_000);
+    if (otpCfg.codes_per_email_per_day > 0) {
+      const daily = await Otp.countDocuments({ email, createdAt: { $gte: dayAgo } });
+      if (daily >= otpCfg.codes_per_email_per_day) {
+        return res.status(429).json({ error: 'Too many codes requested. Try again later.' });
+      }
+    }
+    if (otpCfg.codes_per_ip_per_day > 0 && ip) {
+      const ipDaily = await Otp.countDocuments({ ip, createdAt: { $gte: dayAgo } });
+      if (ipDaily >= otpCfg.codes_per_ip_per_day) {
+        return res.status(429).json({ error: 'Too many codes requested from this network. Try again later.' });
+      }
     }
 
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
     await Otp.create({
       email,
+      name,
+      phone,
+      ip,
       codeHash: hashOtp(email, code),
-      expiresAt: new Date(Date.now() + 10 * 60_000),
+      expiresAt: new Date(Date.now() + otpCfg.valid_seconds * 1000),
     });
 
     await sendOtpEmail(email, code, req.body.lang === 'en' ? 'en' : 'bn');
@@ -54,11 +78,12 @@ authRouter.post('/auth/verify-otp', async (req, res, next) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const code = String(req.body.code || '').trim();
 
+    const otpCfg = await getOtpConfig();
     const otp = await Otp.findOne({ email, used: false }).sort({ createdAt: -1 });
     if (!otp || otp.expiresAt < new Date()) {
       return res.status(400).json({ error: 'Code expired. Request a new one.' });
     }
-    if (otp.attempts >= 5) {
+    if (otp.attempts >= otpCfg.max_attempts) {
       return res.status(429).json({ error: 'Too many wrong attempts. Request a new code.' });
     }
     if (otp.codeHash !== hashOtp(email, code)) {
@@ -72,11 +97,42 @@ authRouter.post('/auth/verify-otp', async (req, res, next) => {
 
     const role = isAdminEmail(email) ? 'admin' : 'customer';
     let user = await User.findOne({ email });
+    if (user?.blocked && role !== 'admin') {
+      return res.status(403).json({ error: 'Your account is blocked. Please contact support.' });
+    }
     if (!user) {
-      user = await User.create({ email, role });
-    } else if (user.role !== role) {
-      user.role = role;
-      await user.save();
+      const ip = otp.ip || String(req.ip || req.socket.remoteAddress || '').slice(0, 80);
+      if (otpCfg.signups_per_ip_per_day > 0 && ip) {
+        const dayAgo = new Date(Date.now() - 86_400_000);
+        const signups = await User.countDocuments({ signupIp: ip, createdAt: { $gte: dayAgo } });
+        if (signups >= otpCfg.signups_per_ip_per_day) {
+          return res.status(429).json({
+            error: 'Too many sign-ups from this network today. Try again later.',
+          });
+        }
+      }
+      user = await User.create({
+        email,
+        role,
+        name: otp.name || '',
+        phone: otp.phone || '',
+        signupIp: ip,
+      });
+    } else {
+      let changed = false;
+      if (user.role !== role) {
+        user.role = role;
+        changed = true;
+      }
+      if (otp.name && user.name !== otp.name) {
+        user.name = otp.name;
+        changed = true;
+      }
+      if (otp.phone && user.phone !== otp.phone) {
+        user.phone = otp.phone;
+        changed = true;
+      }
+      if (changed) await user.save();
     }
 
     const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';

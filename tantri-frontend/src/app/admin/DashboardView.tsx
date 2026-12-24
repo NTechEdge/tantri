@@ -17,6 +17,8 @@ export function DashboardView() {
   }, []);
 
   const maxDayRev = Math.max(...stats.days.map((d) => d.v), 1);
+  const statusMap = new Map((stats.status_counts || []).map((s) => [s.status, s.count]));
+  const delivered = statusMap.get('delivered') || 0;
 
   return (
     <>
@@ -44,11 +46,31 @@ export function DashboardView() {
           <b>{stats.customers}</b>
           <small>registered</small>
         </div>
+        <div className="adm-kpi">
+          <span>New customers</span>
+          <b>{stats.new_customers}</b>
+          <small>last 7 days</small>
+        </div>
+        <div className="adm-kpi">
+          <span>Active products</span>
+          <b>{stats.active_products}</b>
+          <small>{stats.low_stock_count} low stock</small>
+        </div>
+        <div className="adm-kpi">
+          <span>Delivered orders</span>
+          <b>{delivered}</b>
+          <small>{statusMap.get('cancelled') || 0} cancelled</small>
+        </div>
+        <div className="adm-kpi">
+          <span>Active offers</span>
+          <b>{stats.active_offers ?? 0}</b>
+          <small>coupon codes live</small>
+        </div>
       </div>
 
       <div className="adm-g">
         <div className="adm-card">
-          <h3>Sales — last 7 days</h3>
+          <h3>Sales: last 7 days</h3>
           <div className="adm-bars">
             {stats.days.map((d) => (
               <div className="adm-bar" key={d.d}>
@@ -86,6 +108,55 @@ export function DashboardView() {
 
       <div className="adm-g">
         <div className="adm-card">
+          <h3>Order status</h3>
+          <table>
+            <tbody>
+              {(['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const).map((s) => (
+                <tr key={s}>
+                  <td>
+                    <span className={`adm-pill ${s}`}>{s}</span>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <b>{statusMap.get(s) || 0}</b>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="adm-card">
+          <h3>Recent customers</h3>
+          <table>
+            <tbody>
+              {(stats.recent_customers || []).map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <b>{c.name || ':'}</b>
+                    <br />
+                    <small className="adm-mut">{c.email}</small>
+                  </td>
+                  <td className="adm-mut" style={{ whiteSpace: 'nowrap' }}>
+                    {c.created_at
+                      ? new Date(c.created_at).toLocaleDateString('en-GB', {
+                          day: 'numeric',
+                          month: 'short',
+                        })
+                      : ':'}
+                  </td>
+                </tr>
+              ))}
+              {!(stats.recent_customers || []).length && (
+                <tr>
+                  <td className="adm-mut">No customers yet</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="adm-g">
+        <div className="adm-card">
           <h3>Recent orders</h3>
           <table>
             <thead>
@@ -118,7 +189,7 @@ export function DashboardView() {
           </h3>
           <table>
             <tbody>
-              {stats.top.map((p) => (
+              {(stats.top || []).map((p) => (
                 <tr key={p.name}>
                   <td>{p.name}</td>
                   <td>

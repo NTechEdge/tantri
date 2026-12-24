@@ -93,6 +93,15 @@ export const IconGlobe = ({ size }: IconProps) => (
   </Svg>
 );
 
+export const IconGrid = ({ size }: IconProps) => (
+  <Svg size={size}>
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <rect x="14" y="14" width="7" height="7" rx="1" />
+  </Svg>
+);
+
 export const IconLogout = ({ size }: IconProps) => (
   <Svg size={size}>
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />

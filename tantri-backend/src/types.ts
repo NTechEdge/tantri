@@ -13,6 +13,27 @@ export interface PaymentMethodConfig {
   label_bn: string;
   number: string;
   qr: string;
+  account_type: string;
+}
+
+export interface OtpConfig {
+  valid_seconds: number;
+  max_attempts: number;
+  resend_wait_seconds: number;
+  codes_per_email_per_day: number;
+  codes_per_ip_per_day: number;
+  signups_per_ip_per_day: number;
+}
+
+export interface EmailConfig {
+  enabled: boolean | number;
+  host: string;
+  port: number;
+  secure: boolean | number;
+  user: string;
+  pass: string;
+  from_name: string;
+  from_email: string;
 }
 
 export interface ProductDTO {

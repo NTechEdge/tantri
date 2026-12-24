@@ -13,6 +13,7 @@ interface StoreContextValue {
   setUser: React.Dispatch<React.SetStateAction<User | null>>;
   cfg: StoreConfig;
   cats: Category[];
+  offers: Offer[];
   bannerOffer: Offer | null;
   cart: CartItem[];
   addToCart: (p: Product, opts?: { size?: string; color?: string; qty?: number; silent?: boolean }) => void;
@@ -33,12 +34,23 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({
+  children,
+  initialCfg = DEMO_CONFIG,
+  initialCats = DEMO_CATEGORIES,
+  initialOffers = DEMO_OFFERS,
+}: {
+  children: React.ReactNode;
+  initialCfg?: StoreConfig;
+  initialCats?: Category[];
+  initialOffers?: Offer[];
+}) {
   const [lang, setLang] = useState<Lang>('bn');
   const [user, setUser] = useState<User | null>(null);
-  const [cfg, setCfg] = useState<StoreConfig>(DEMO_CONFIG);
-  const [cats, setCats] = useState<Category[]>(DEMO_CATEGORIES);
-  const [bannerOffer, setBannerOffer] = useState<Offer | null>(DEMO_OFFERS[0]);
+  const [cfg, setCfg] = useState<StoreConfig>(initialCfg);
+  const cats = initialCats;
+  const offers = initialOffers;
+  const bannerOffer = initialOffers[0] || null;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -69,24 +81,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const [cRes, catRes, meRes, offRes] = await Promise.all([
-          fetch('/api/config'),
-          fetch('/api/categories'),
-          fetch('/api/me'),
-          fetch('/api/offers/banner'),
-        ]);
+        const [cRes, meRes] = await Promise.all([fetch('/api/config'), fetch('/api/me')]);
         if (cRes.ok) setCfg(await cRes.json());
-        if (catRes.ok) setCats(await catRes.json());
         if (meRes.ok) {
           const d = await meRes.json();
           setUser(d.user || null);
         }
-        if (offRes.ok) {
-          const offs = await offRes.json();
-          if (Array.isArray(offs) && offs.length) setBannerOffer(offs[0]);
-        }
       } catch {
-        // Fallback to demo state when backend APIs are unreachable
+        // Keep server-provided defaults when the API is unreachable
       }
     })();
   }, []);
@@ -192,6 +194,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setUser,
       cfg,
       cats,
+      offers,
       bannerOffer,
       cart,
       addToCart,
@@ -217,6 +220,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setUser,
       cfg,
       cats,
+      offers,
       bannerOffer,
       cart,
       addToCart,

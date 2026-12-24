@@ -5,29 +5,21 @@ import { useEffect, useState } from 'react';
 import { IconLoom, IconMail, IconTruck, IconWallet } from '@/components/Icons';
 import { ProductCard } from '@/components/store/ProductCard';
 import { useStore } from '@/components/store/StoreProvider';
-import { DEMO_OFFERS, DEMO_PRODUCTS } from '@/lib/demo-data';
+import { DEMO_PRODUCTS } from '@/lib/demo-data';
 import { money, num, tk } from '@/lib/i18n';
-import type { Offer, Product } from '@/lib/types';
+import type { Product } from '@/lib/types';
 
 export default function HomePage() {
-  const { lang, t, cfg, cats, toast } = useStore();
+  const { lang, t, cfg, cats, offers, toast } = useStore();
   const [featured, setFeatured] = useState<Product[]>(() => DEMO_PRODUCTS.filter((p) => p.featured));
-  const [offers, setOffers] = useState<Offer[]>(DEMO_OFFERS);
 
   useEffect(() => {
     (async () => {
       try {
-        const [pRes, oRes] = await Promise.all([
-          fetch('/api/products?featured=1&limit=8'),
-          fetch('/api/offers/banner'),
-        ]);
+        const pRes = await fetch('/api/products?featured=1&limit=8');
         if (pRes.ok) {
           const d = await pRes.json();
           if (Array.isArray(d) && d.length) setFeatured(d);
-        }
-        if (oRes.ok) {
-          const d = await oRes.json();
-          if (Array.isArray(d)) setOffers(d);
         }
       } catch {
         // Keep demo fallback data

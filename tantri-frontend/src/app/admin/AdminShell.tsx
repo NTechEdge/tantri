@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { BrandLogo } from '@/components/BrandLogo';
 import {
   IconBox,
   IconChart,
   IconGlobe,
+  IconGrid,
   IconLogout,
   IconLoom,
   IconSettings,
@@ -14,7 +16,7 @@ import {
 } from '@/components/Icons';
 import type { User } from '@/lib/types';
 
-export type AdminView = 'dashboard' | 'products' | 'orders' | 'offers' | 'customers' | 'settings';
+export type AdminView = 'dashboard' | 'products' | 'categories' | 'orders' | 'offers' | 'customers' | 'settings';
 
 export const tk = (n: number) =>
   '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
@@ -22,6 +24,7 @@ export const tk = (n: number) =>
 const NAV: { key: AdminView; icon: React.ReactNode; label: string }[] = [
   { key: 'dashboard', icon: <IconChart size={18} />, label: 'Dashboard' },
   { key: 'products', icon: <IconLoom size={18} />, label: 'Products' },
+  { key: 'categories', icon: <IconGrid size={18} />, label: 'Categories' },
   { key: 'orders', icon: <IconBox size={18} />, label: 'Orders' },
   { key: 'offers', icon: <IconTag size={18} />, label: 'Offers' },
   { key: 'customers', icon: <IconUsers size={18} />, label: 'Customers' },
@@ -82,7 +85,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         throw new Error('Invalid admin email or password');
       }
       const d = await r.json().catch(() => null);
-      if (!d) throw new Error(`Server error (${r.status}) — backend may be waking up or unreachable`);
+      if (!d) throw new Error(`Server error (${r.status}): backend may be waking up or unreachable`);
       if (!r.ok) throw new Error(d.error || 'Login failed');
       setMe(d.user);
     } catch (err) {
@@ -95,7 +98,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="adm-wrap">
         <div className="adm-login">
           <form className="box" onSubmit={loginWithPassword}>
-            <img src="/img/logo.svg" alt="Tantri" />
+            <BrandLogo />
             <h2>Admin sign in</h2>
             <p>Sign in with your admin email and password.</p>
             <div className="fld">
@@ -127,7 +130,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="adm-wrap">
         <div className="adm-app">
           <aside className="adm-side">
-            <img src="/img/logo-light.svg" alt="Tantri" />
+            <BrandLogo light />
             {NAV.map((item) => (
               <button
                 key={item.key}

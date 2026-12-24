@@ -1,10 +1,32 @@
 import type { Metadata } from 'next';
+import { Hind_Siliguri, Inter, Playfair_Display } from 'next/font/google';
 import './globals.css';
 
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-playfair',
+  display: 'swap',
+});
+
+const hind = Hind_Siliguri({
+  subsets: ['bengali', 'latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-hind',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
-  title: 'Tantri — Authentic Bangladeshi Lungi, Gamcha & Heritage Tees',
+  title: 'Tantri: Authentic Bangladeshi Lungi, Gamcha & Heritage Tees',
   description:
-    'Tantri — Woven in Bengal, worn with pride. Shop authentic handloom lungi, gamcha and premium heritage t-shirts.',
+    'Tantri: Woven in Bengal, worn with pride. Shop authentic handloom lungi, gamcha and premium heritage t-shirts.',
 };
 
 export default function RootLayout({
@@ -13,15 +35,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bn">
+    <html lang="bn" className={`${inter.variable} ${playfair.variable} ${hind.variable}`}>
       <head>
         <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body>{children}</body>
     </html>

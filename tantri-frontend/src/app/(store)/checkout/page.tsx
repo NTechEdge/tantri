@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { IconCheck, IconMail } from '@/components/Icons';
 import { useStore } from '@/components/store/StoreProvider';
 import { DISTRICTS, DIST_BN, money, num, tk } from '@/lib/i18n';
@@ -10,6 +10,7 @@ export default function CheckoutPage() {
   const { lang, t, user, cfg, cart, subtotal, clearCart, openLogin, toast } = useStore();
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [email, setEmail] = useState(user?.email || '');
   const [district, setDistrict] = useState('Dhaka');
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
@@ -21,7 +22,26 @@ export default function CheckoutPage() {
   const [appliedCode, setAppliedCode] = useState('');
   const [err, setErr] = useState('');
   const [placing, setPlacing] = useState(false);
-  const [placed, setPlaced] = useState<{ order_no: string; id: string; total: number; pm: string } | null>(null);
+  const [placed, setPlaced] = useState<{
+    order_no: string;
+    id: string;
+    total: number;
+    pm: string;
+    email: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setName((prev) => prev || user.name || '');
+    setPhone((prev) => prev || user.phone || '');
+    setEmail(prev => prev || user.email || '');
+  }, [user]);
+
+  useEffect(() => {
+    if (cfg.payments.length && !cfg.payments.some((p) => p.id === pm)) {
+      setPm(cfg.payments[0].id);
+    }
+  }, [cfg, pm]);
 
   if (placed) {
     return (
@@ -30,12 +50,12 @@ export default function CheckoutPage() {
           <div className="tick">
             <IconCheck size={38} />
           </div>
-          <h1 style={{ fontSize: 36 }}>{t('thanks')}</h1>
+          <h1 style={{ fontSize: 'clamp(26px, 7vw, 36px)' }}>{t('thanks')}</h1>
           <p style={{ color: 'var(--muted)', margin: '12px 0 6px' }}>
             {t('order_lbl')} <b style={{ color: 'var(--maroon)' }}>#{placed.order_no}</b> · {tk(lang, placed.total)}
           </p>
           {placed.pm !== 'cod' && <p style={{ color: '#5b4b3c', marginBottom: 8 }}>{t('pay_wait')}</p>}
-          <p style={{ color: '#5b4b3c' }}>{t('inv_sent', user?.email || t('your_email'))}</p>
+          <p style={{ color: '#5b4b3c' }}>{t('inv_sent', placed.email || user?.email || t('your_email'))}</p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
             <Link className="btn ghost" href="/shop">
               {t('continue_shop')}
@@ -54,20 +74,6 @@ export default function CheckoutPage() {
           <Link className="btn" href="/shop">
             {t('continue_shop')}
           </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="wrap page">
-        <div className="empty">
-          <h3>{t('need_login')}</h3>
-          <p>{t('need_login_s')}</p>
-          <button className="btn" onClick={() => openLogin()}>
-            {t('login_email')}
-          </button>
         </div>
       </div>
     );
@@ -122,15 +128,40 @@ export default function CheckoutPage() {
   const placeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
+    const cleanName = name.trim();
+    const cleanPhone = phone.trim().replace(/[\s-]/g, '');
+    const cleanAddress = address.trim();
+    const cleanEmail = (user?.email || email).trim().toLowerCase();
+    if (cleanName.length < 2) {
+      setErr(t('err_name'));
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setErr(t('err_email'));
+      return;
+    }
+    if (!/^(\+?88)?01[3-9]\d{8}$/.test(cleanPhone)) {
+      setErr(t('err_phone_req'));
+      return;
+    }
+    if (cleanAddress.length < 8) {
+      setErr(t('err_address'));
+      return;
+    }
+    if (!district) {
+      setErr(t('err_district'));
+      return;
+    }
     setPlacing(true);
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name,
-          phone,
-          address,
+          name: cleanName,
+          phone: cleanPhone,
+          email: cleanEmail,
+          address: cleanAddress,
           district,
           note,
           payment_method: pm,
@@ -145,7 +176,7 @@ export default function CheckoutPage() {
       if (!res.ok) throw new Error(d.error || t('err_generic'));
       const result: { order_no: string; id: string; total: number } = d;
       clearCart();
-      setPlaced({ ...result, pm });
+      setPlaced({ ...result, pm, email: cleanEmail });
     } catch (e) {
       setErr(e instanceof Error ? e.message : t('err_generic'));
     } finally {
@@ -155,7 +186,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="wrap page">
-      <h1 style={{ fontSize: 36, marginBottom: 26 }}>{t('checkout')}</h1>
+      <h1 style={{ fontSize: 'clamp(26px, 6vw, 36px)', marginBottom: 26 }}>{t('checkout')}</h1>
       <form className="co" onSubmit={placeOrder}>
         <div>
           <div className="box">
@@ -172,7 +203,25 @@ export default function CheckoutPage() {
             </div>
             <div className="fld">
               <label>{t('email_inv')}</label>
-              <input value={user.email} disabled />
+              {user ? (
+                <input value={user.email} disabled />
+              ) : (
+                <>
+                  <input
+                    type="email"
+                    required
+                    placeholder="you@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                  <small style={{ display: 'block', marginTop: 6, color: 'var(--muted)' }}>
+                    {t('guest_checkout_note')}{' '}
+                    <button type="button" className="link" onClick={() => openLogin()}>
+                      {t('login')}
+                    </button>
+                  </small>
+                </>
+              )}
             </div>
             <div className="g2">
               <div className="fld">
@@ -218,6 +267,9 @@ export default function CheckoutPage() {
 
             {selectedPay && selectedPay.id !== 'cod' && (
               <div className="pay-info">
+                {selectedPay.qr && (
+                  <img src={selectedPay.qr} alt={`${selectedPay.label_en} QR code`} />
+                )}
                 <div>{t('pay_amt', money(lang, grand))}</div>
                 {selectedPay.number && (
                   <div className="num">
@@ -233,6 +285,11 @@ export default function CheckoutPage() {
                       {t('copy')}
                     </button>
                   </div>
+                )}
+                {selectedPay.account_type && (
+                  <p className="pay-account-type">
+                    {t('acc_type')}: {t('acc_' + selectedPay.account_type)}
+                  </p>
                 )}
                 <ol>
                   {t('steps_' + selectedPay.id, selectedPay.number, money(lang, grand))

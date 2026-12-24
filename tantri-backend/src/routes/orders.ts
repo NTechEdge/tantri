@@ -37,7 +37,7 @@ ordersRouter.get('/', requireUser, async (req: AuthRequest, res, next) => {
   }
 });
 
-ordersRouter.post('/', requireUser, async (req: AuthRequest, res, next) => {
+ordersRouter.post('/', async (req: AuthRequest, res, next) => {
   try {
     const b = req.body;
     const items: Record<string, any>[] = Array.isArray(b.items) ? b.items : [];
@@ -45,18 +45,21 @@ ordersRouter.post('/', requireUser, async (req: AuthRequest, res, next) => {
     const phone = String(b.phone || '').trim();
     const address = String(b.address || '').trim();
     const district = String(b.district || '').trim();
+    const guestEmail = String(b.email || '').trim().toLowerCase();
+    const email = req.user?.email || guestEmail;
 
     if (!items.length) return res.status(400).json({ error: 'Your cart is empty' });
-    if (
-      name.length < 2 ||
-      !/^(\+?88)?01[3-9]\d{8}$/.test(phone.replace(/[\s-]/g, '')) ||
-      address.length < 8 ||
-      !district
-    ) {
-      return res
-        .status(400)
-        .json({ error: 'Please fill name, a valid BD mobile number, full address and district' });
+    if (name.length < 2) return res.status(400).json({ error: 'Please enter your full name' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
     }
+    if (!/^(\+?88)?01[3-9]\d{8}$/.test(phone.replace(/[\s-]/g, ''))) {
+      return res.status(400).json({ error: 'Enter a valid BD mobile number' });
+    }
+    if (address.length < 8) {
+      return res.status(400).json({ error: 'Please enter your full address (at least 8 characters)' });
+    }
+    if (!district) return res.status(400).json({ error: 'Please select a district' });
 
     const payments = await getPayments();
     const pmDef = payments.find((p) => p.id === b.payment_method && p.enabled);
@@ -114,9 +117,9 @@ ordersRouter.post('/', requireUser, async (req: AuthRequest, res, next) => {
 
     const order = await Order.create({
       orderNo,
-      userId: req.user!.id,
+      userId: req.user?.id || null,
       name,
-      email: req.user!.email,
+      email,
       phone,
       address,
       district,
@@ -141,7 +144,7 @@ ordersRouter.post('/', requireUser, async (req: AuthRequest, res, next) => {
       cp.offer.used += 1;
       await cp.offer.save();
     }
-    await User.findByIdAndUpdate(req.user!.id, { name, phone });
+    if (req.user) await User.findByIdAndUpdate(req.user.id, { name, phone });
 
     res.json({ ok: true, id: String(order._id), order_no: order.orderNo, total: order.total });
   } catch (err) {

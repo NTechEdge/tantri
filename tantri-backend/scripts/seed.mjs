@@ -81,10 +81,10 @@ const PRODUCTS = [
   ['rangpur-classic-red-gamcha', 'Rangpur Classic Red Gamcha', 'রংপুর ক্লাসিক লাল গামছা', 'gamcha', 450, 390, 120, 'The iconic red-and-white Bengali gamcha.', 'বাঙালির চিরচেনা লাল-সাদা গামছা।', true, '100% cotton', ['Regular (1.5 yd)', 'Large (2 yd)'], ['Red & White']],
   ['indigo-white-gamcha', 'Indigo & White Gamcha', 'ইন্ডিগো ও সাদা গামছা', 'gamcha', 480, null, 80, 'A cool indigo twist on the classic gamcha.', 'ক্লাসিক গামছায় ঠান্ডা নীলের ছোঁয়া।', false, '100% cotton', ['Regular (1.5 yd)', 'Large (2 yd)'], ['Indigo & White']],
   ['kushtia-green-gamcha', 'Kushtia Green Check Gamcha', 'কুষ্টিয়া সবুজ চেক গামছা', 'gamcha', 520, 460, 60, 'Fresh green checks from the weavers of Kushtia.', 'কুষ্টিয়ার তাঁতিদের তৈরি সতেজ সবুজ চেক গামছা।', false, '100% cotton', ['Regular (1.5 yd)', 'Large (2 yd)'], ['Green & White']],
-  ['alpona-black-tshirt', 'Alpona Heritage T-Shirt — Black', 'আলপনা হেরিটেজ টি-শার্ট — কালো', 'tshirt', 890, 790, 70, 'Premium 180 GSM combed cotton tee with a hand-drawn Alpona motif.', 'হাতে আঁকা আলপনার সোনালি প্রিন্টসহ প্রিমিয়াম ১৮০ জিএসএম কটন টি-শার্ট।', true, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Black']],
-  ['jamdani-maroon-tshirt', 'Jamdani Diamond T-Shirt — Maroon', 'জামদানি ডায়মন্ড টি-শার্ট — মেরুন', 'tshirt', 890, null, 55, 'Inspired by the legendary Dhakai Jamdani.', 'ঢাকাই জামদানি থেকে অনুপ্রাণিত ডায়মন্ড নকশা।', true, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Maroon']],
-  ['kantha-offwhite-tshirt', 'Kantha Stitch T-Shirt — Off-White', 'কাঁথা স্টিচ টি-শার্ট — অফ-হোয়াইট', 'tshirt', 850, null, 60, 'Soft off-white tee with a Nakshi Kantha running-stitch print.', 'নকশি কাঁথার ফোঁড়ের প্রিন্টসহ অফ-হোয়াইট টি-শার্ট।', false, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Off-White']],
-  ['padma-waves-indigo-tshirt', 'Padma Waves T-Shirt — Indigo', 'পদ্মা ঢেউ টি-শার্ট — ইন্ডিগো', 'tshirt', 920, 820, 45, 'The rising sun over the mighty Padma.', 'পদ্মার বুকে উদীয়মান সূর্য গ্রাফিক টি-শার্ট।', false, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Indigo']],
+  ['alpona-black-tshirt', 'Alpona Heritage T-Shirt: Black', 'আলপনা হেরিটেজ টি-শার্ট: কালো', 'tshirt', 890, 790, 70, 'Premium 180 GSM combed cotton tee with a hand-drawn Alpona motif.', 'হাতে আঁকা আলপনার সোনালি প্রিন্টসহ প্রিমিয়াম ১৮০ জিএসএম কটন টি-শার্ট।', true, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Black']],
+  ['jamdani-maroon-tshirt', 'Jamdani Diamond T-Shirt: Maroon', 'জামদানি ডায়মন্ড টি-শার্ট: মেরুন', 'tshirt', 890, null, 55, 'Inspired by the legendary Dhakai Jamdani.', 'ঢাকাই জামদানি থেকে অনুপ্রাণিত ডায়মন্ড নকশা।', true, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Maroon']],
+  ['kantha-offwhite-tshirt', 'Kantha Stitch T-Shirt: Off-White', 'কাঁথা স্টিচ টি-শার্ট: অফ-হোয়াইট', 'tshirt', 850, null, 60, 'Soft off-white tee with a Nakshi Kantha running-stitch print.', 'নকশি কাঁথার ফোঁড়ের প্রিন্টসহ অফ-হোয়াইট টি-শার্ট।', false, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Off-White']],
+  ['padma-waves-indigo-tshirt', 'Padma Waves T-Shirt: Indigo', 'পদ্মা ঢেউ টি-শার্ট: ইন্ডিগো', 'tshirt', 920, 820, 45, 'The rising sun over the mighty Padma.', 'পদ্মার বুকে উদীয়মান সূর্য গ্রাফিক টি-শার্ট।', false, '180 GSM combed cotton', ['S', 'M', 'L', 'XL', 'XXL'], ['Indigo']],
 ];
 
 async function main() {
@@ -132,7 +132,7 @@ async function main() {
   }
 
   await Offer.insertMany([
-    { code: 'WELCOME10', title: 'Welcome offer — 10% off your first order', titleBn: 'স্বাগতম অফার — প্রথম অর্ডারে ১০% ছাড়', type: 'percent', value: 10, minOrder: 1000, maxDiscount: 300, active: true, showBanner: true },
+    { code: 'WELCOME10', title: 'Welcome offer: 10% off your first order', titleBn: 'স্বাগতম অফার: প্রথম অর্ডারে ১০% ছাড়', type: 'percent', value: 10, minOrder: 1000, maxDiscount: 300, active: true, showBanner: true },
     { code: 'EID200', title: 'Flat Tk 200 off on orders above Tk 2500', titleBn: '৳২,৫০০-এর বেশি অর্ডারে ফ্ল্যাট ৳২০০ ছাড়', type: 'flat', value: 200, minOrder: 2500, active: true, showBanner: true },
   ]);
 

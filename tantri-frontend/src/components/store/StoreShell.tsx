@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { IconBag, IconClose, IconMenu, IconSearch, IconSparkle, IconUser } from '@/components/Icons';
 import { money, num, tk } from '@/lib/i18n';
 import { useStore } from './StoreProvider';
@@ -10,7 +11,9 @@ import { useStore } from './StoreProvider';
 function LoginModal() {
   const { lang, t, loginOpen, closeLogin, setUser, toast, afterLoginCb } = useStore();
   const [step, setStep] = useState<1 | 2>(1);
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
@@ -19,8 +22,18 @@ function LoginModal() {
 
   const sendOtp = async () => {
     const clean = email.trim().toLowerCase();
+    const cleanName = name.trim();
+    const cleanPhone = phone.trim().replace(/[\s-]/g, '');
+    if (cleanName.length < 2) {
+      setErr(t('err_name'));
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
-      setErr('Enter a valid email address');
+      setErr(t('err_email'));
+      return;
+    }
+    if (cleanPhone && !/^(\+?88)?01[3-9]\d{8}$/.test(cleanPhone)) {
+      setErr(t('err_phone'));
       return;
     }
     setLoading(true);
@@ -29,13 +42,14 @@ function LoginModal() {
       const r = await fetch('/api/auth/request-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: clean, lang }),
+        body: JSON.stringify({ email: clean, name: cleanName, phone: cleanPhone, lang }),
       });
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
         throw new Error(d.error || t('err_generic'));
       }
       setEmail(clean);
+      setPhone(cleanPhone);
       setStep(2);
     } catch (e) {
       setErr(e instanceof Error ? e.message : t('err_generic'));
@@ -62,6 +76,9 @@ function LoginModal() {
       const cb = afterLoginCb;
       setStep(1);
       setOtp('');
+      setName('');
+      setPhone('');
+      setEmail('');
       closeLogin();
       if (cb) cb();
     } catch (e) {
@@ -81,14 +98,34 @@ function LoginModal() {
           <h2>{t('wlc')}</h2>
           <p>{t('wlc_s')}</p>
           <div className="fld">
-            <label>{t('email')}</label>
+            <label>{t('full_name')} *</label>
+            <input
+              type="text"
+              placeholder="Ayasha Rahman"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && sendOtp()}
+              autoFocus
+            />
+          </div>
+          <div className="fld">
+            <label>{t('email')} *</label>
             <input
               type="email"
               placeholder="you@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && sendOtp()}
-              autoFocus
+            />
+          </div>
+          <div className="fld">
+            <label>{t('phone_opt')}</label>
+            <input
+              type="tel"
+              placeholder="01XXXXXXXXX"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && sendOtp()}
             />
           </div>
           {err && <div className="err">{err}</div>}
@@ -152,6 +189,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
   } = useStore();
   const [navOpen, setNavOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -159,10 +197,17 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
 
   const cartCount = useMemo(() => cart.reduce((a, i) => a + i.qty, 0), [cart]);
 
+  useEffect(() => {
+    setSearchOpen(false);
+  }, [pathname]);
+
   const onSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = search.trim();
-    if (q) router.push(`/shop?q=${encodeURIComponent(q)}`);
+    if (q) {
+      router.push(`/shop?q=${encodeURIComponent(q)}`);
+      setSearchOpen(false);
+    }
   };
 
   return (
@@ -170,7 +215,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       <div className="topbar">
         {bannerOffer ? (
           <>
-            {lang === 'bn' && bannerOffer.title_bn ? bannerOffer.title_bn : bannerOffer.title} — {t('top_use')}{' '}
+            {lang === 'bn' && bannerOffer.title_bn ? bannerOffer.title_bn : bannerOffer.title}: {t('top_use')}{' '}
             <b>{bannerOffer.code}</b>
           </>
         ) : (
@@ -178,15 +223,25 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      <header className="hdr">
+      <header className={`hdr ${navOpen ? 'nav-open' : ''} ${searchOpen ? 'search-open' : ''}`}>
         <div className="wrap hdr-in">
-          <button className="icon-btn burger" aria-label="Menu" onClick={() => setNavOpen(true)}>
+          <button
+            className="icon-btn burger"
+            aria-label="Menu"
+            onClick={() => {
+              setNavOpen(true);
+              setSearchOpen(false);
+            }}
+          >
             <IconMenu size={20} />
           </button>
-          <Link href="/" className="brand">
-            <img src="/img/logo.svg" alt="Tantri" />
+          <Link href="/" className="brand" aria-label="Tantri home">
+            <BrandLogo />
           </Link>
           <nav className={`nav ${navOpen ? 'on' : ''}`} onClick={() => setNavOpen(false)}>
+            <button type="button" className="nav-close" aria-label="Close menu">
+              <IconClose size={18} />
+            </button>
             <Link href="/shop" className={pathname === '/shop' && !catParam ? 'on' : ''}>
               {t('nav_all')}
             </Link>
@@ -205,17 +260,29 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="hdr-act">
-            <form className="search" onSubmit={onSearch}>
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('search_ph')}
-                aria-label="Search"
-              />
-              <button aria-label="Search" className="search-btn">
-                <IconSearch size={17} />
-              </button>
-            </form>
+            {searchOpen && (
+              <form className="search inline-search" onSubmit={onSearch} role="search">
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t('search_ph')}
+                  aria-label="Search"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchOpen(false);
+                  }}
+                />
+              </form>
+            )}
+            <button
+              type="button"
+              className={`icon-btn search-toggle ${searchOpen ? 'on' : ''}`}
+              aria-label="Search"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen((v) => !v)}
+            >
+              <IconSearch size={18} />
+            </button>
             <button className="lang" onClick={toggleLang} aria-label="Language">
               {lang === 'bn' ? 'EN' : 'বাংলা'}
             </button>
@@ -240,7 +307,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       <footer className="ftr">
         <div className="wrap ftr-grid">
           <div>
-            <img src="/img/logo-light.svg" alt="Tantri" className="ftr-logo" />
+            <BrandLogo light className="ftr-logo" />
             <p>{t('ftr_about')}</p>
           </div>
           <div>
@@ -345,7 +412,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
         )}
       </aside>
 
-      <LoginModal />
+      {loginOpen && <LoginModal />}
       <div className={`toast ${toastMsg ? 'on' : ''}`}>{toastMsg}</div>
     </>
   );

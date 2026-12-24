@@ -1,1 +1,10 @@
 - When asked to optimize/refactor code, prefers strictly behavior-preserving changes — no logical or functional changes. Confidence: 0.6
+- Prefers UI sections within the admin panel to share the same content width as sibling pages (i.e. no arbitrary hardcoded max-width that makes a page narrower than others). Confidence: 0.55
+- Prefers admin UI built on the existing admin stylesheet/component conventions rather than introducing a new parallel set of CSS classes for one page. Confidence: 0.55
+- Prefers the assistant to act as an autonomous developer and directly implement improvements (e.g. optimization work) rather than only presenting recommendations and waiting for approval. Confidence: 0.5
+- In admin UI, prefers flat single-page layouts with all sections shown by default rather than splitting content behind top tab/option switchers. Confidence: 0.5
+- Prefers email (Zoho SMTP) for OTP/email verification rather than SMS gateways, and wants SMTP host/IP connection settings exposed in admin settings UI. Confidence: 0.6
+- Dislikes em dashes (—) anywhere in project text, code and docs; prefers replacing them with colons (:). Confidence: 0.75
+- Dislikes demo/mock fallback data in admin views: prefers empty states that only show real backend/API data, and wants leftover fake demo records removed. Confidence: 0.55
+- For toggled UI elements (e.g. a search input opened from an icon), prefers the element to expand inline right next to the triggering icon rather than appearing as a separate dropdown/popover row elsewhere on the page. Confidence: 0.5
+- Prefers deploying code to the VPS directly by uploading a tar archive over scp and rebuilding on the server, rather than pushing to GitHub and cloning/pulling there. Confidence: 0.55

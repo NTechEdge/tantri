@@ -1,4 +1,32 @@
-import type { AdminCustomer, AdminStats, Category, Offer, Order, Product, StoreConfig } from './types';
+import type {
+  AdminStats,
+  Category,
+  Offer,
+  OtpConfig,
+  EmailConfig,
+  Product,
+  StoreConfig,
+} from './types';
+
+export const DEMO_EMAIL_CONFIG: EmailConfig = {
+  enabled: 0,
+  host: 'smtp.zoho.com',
+  port: 587,
+  secure: 0,
+  user: '',
+  pass: '',
+  from_name: 'Tantri',
+  from_email: '',
+};
+
+export const DEMO_OTP_CONFIG: OtpConfig = {
+  valid_seconds: 600,
+  max_attempts: 5,
+  resend_wait_seconds: 45,
+  codes_per_email_per_day: 6,
+  codes_per_ip_per_day: 0,
+  signups_per_ip_per_day: 0,
+};
 
 export const DEMO_CONFIG: StoreConfig = {
   shipping_dhaka: 70,
@@ -6,10 +34,10 @@ export const DEMO_CONFIG: StoreConfig = {
   free_shipping_over: 3000,
   support_phone: '+880 1XXX-XXXXXX',
   payments: [
-    { id: 'cod', enabled: 1, label_en: 'Cash on Delivery', label_bn: 'ক্যাশ অন ডেলিভারি', number: '', qr: '' },
-    { id: 'bkash', enabled: 1, label_en: 'bKash Merchant', label_bn: 'বিকাশ মার্চেন্ট', number: '01XXXXXXXXX', qr: '' },
-    { id: 'rocket', enabled: 1, label_en: 'Rocket Merchant', label_bn: 'রকেট মার্চেন্ট', number: '01XXXXXXXXX-X', qr: '' },
-    { id: 'nagad', enabled: 1, label_en: 'Nagad', label_bn: 'নগদ', number: '01XXXXXXXXX', qr: '' },
+    { id: 'cod', enabled: 1, label_en: 'Cash on Delivery', label_bn: 'ক্যাশ অন ডেলিভারি', number: '', qr: '', account_type: '' },
+    { id: 'bkash', enabled: 1, label_en: 'bKash Merchant', label_bn: 'বিকাশ মার্চেন্ট', number: '01XXXXXXXXX', qr: '', account_type: 'merchant' },
+    { id: 'rocket', enabled: 1, label_en: 'Rocket Merchant', label_bn: 'রকেট মার্চেন্ট', number: '01XXXXXXXXX-X', qr: '', account_type: 'merchant' },
+    { id: 'nagad', enabled: 1, label_en: 'Nagad', label_bn: 'নগদ', number: '01XXXXXXXXX', qr: '', account_type: 'merchant' },
   ],
 };
 
@@ -47,8 +75,8 @@ export const DEMO_OFFERS: Offer[] = [
   {
     id: '1',
     code: 'WELCOME10',
-    title: 'Welcome offer — 10% off your first order',
-    title_bn: 'স্বাগতম অফার — প্রথম অর্ডারে ১০% ছাড়',
+    title: 'Welcome offer: 10% off your first order',
+    title_bn: 'স্বাগতম অফার: প্রথম অর্ডারে ১০% ছাড়',
     type: 'percent',
     value: 10,
     min_order: 1000,
@@ -237,8 +265,8 @@ export const DEMO_PRODUCTS: Product[] = [
   {
     id: '8',
     slug: 'alpona-black-tshirt',
-    name: 'Alpona Heritage T-Shirt — Black',
-    name_bn: 'আলপনা হেরিটেজ টি-শার্ট — কালো',
+    name: 'Alpona Heritage T-Shirt: Black',
+    name_bn: 'আলপনা হেরিটেজ টি-শার্ট: কালো',
     category_id: '3',
     category_name: 'T-Shirts',
     category_slug: 'tshirt',
@@ -260,8 +288,8 @@ export const DEMO_PRODUCTS: Product[] = [
   {
     id: '9',
     slug: 'jamdani-maroon-tshirt',
-    name: 'Jamdani Diamond T-Shirt — Maroon',
-    name_bn: 'জামদানি ডায়মন্ড টি-শার্ট — মেরুন',
+    name: 'Jamdani Diamond T-Shirt: Maroon',
+    name_bn: 'জামদানি ডায়মন্ড টি-শার্ট: মেরুন',
     category_id: '3',
     category_name: 'T-Shirts',
     category_slug: 'tshirt',
@@ -283,8 +311,8 @@ export const DEMO_PRODUCTS: Product[] = [
   {
     id: '10',
     slug: 'kantha-offwhite-tshirt',
-    name: 'Kantha Stitch T-Shirt — Off-White',
-    name_bn: 'কাঁথা স্টিচ টি-শার্ট — অফ-হোয়াইট',
+    name: 'Kantha Stitch T-Shirt: Off-White',
+    name_bn: 'কাঁথা স্টিচ টি-শার্ট: অফ-হোয়াইট',
     category_id: '3',
     category_name: 'T-Shirts',
     category_slug: 'tshirt',
@@ -306,8 +334,8 @@ export const DEMO_PRODUCTS: Product[] = [
   {
     id: '11',
     slug: 'padma-waves-indigo-tshirt',
-    name: 'Padma Waves T-Shirt — Indigo',
-    name_bn: 'পদ্মা ঢেউ টি-শার্ট — ইন্ডিগো',
+    name: 'Padma Waves T-Shirt: Indigo',
+    name_bn: 'পদ্মা ঢেউ টি-শার্ট: ইন্ডিগো',
     category_id: '3',
     category_name: 'T-Shirts',
     category_slug: 'tshirt',
@@ -337,7 +365,26 @@ export function getDemoAdminStats(): AdminStats {
     today_revenue: 3580,
     today_orders: 3,
     pending: 4,
-    customers: 19,
+    customers: 0,
+    new_customers: 0,
+    repeat_customers: 0,
+    active_products: 11,
+    low_stock_count: 2,
+    status_counts: [
+      { status: 'pending', count: 4 },
+      { status: 'confirmed', count: 6 },
+      { status: 'shipped', count: 5 },
+      { status: 'delivered', count: 11 },
+      { status: 'cancelled', count: 2 },
+    ],
+    payment_status_counts: [
+      { status: 'paid', count: 22, total: 41120 },
+      { status: 'pending', count: 3, total: 4260 },
+      { status: 'unpaid', count: 4, total: 3270 },
+      { status: 'failed', count: 1, total: 720 },
+    ],
+    active_offers: 2,
+    recent_customers: [],
     days: [
       { d: day(6), v: 4200, n: 3 },
       { d: day(5), v: 6100, n: 4 },
@@ -351,75 +398,13 @@ export function getDemoAdminStats(): AdminStats {
       { name: 'Sirajganj Sunset Lungi', stock: 3 },
       { name: 'Kushtia Green Check Gamcha', stock: 5 },
     ],
-    recent: [
-      { order_no: 'TN2611231042', name: 'Rafiqul Islam', total: 1580, status: 'pending', created_at: now },
-      { order_no: 'TN2611231038', name: 'Nusrat Jahan', total: 2380, status: 'confirmed', created_at: now },
-      { order_no: 'TN2611220915', name: 'Tanvir Ahmed', total: 1190, status: 'shipped', created_at: now },
-      { order_no: 'TN2611210801', name: 'Farhana Yasmin', total: 1640, status: 'delivered', created_at: now },
-    ],
+    recent: [],
     top: [
       { name: 'Rangpur Classic Red Gamcha', sold: 45 },
-      { name: 'Alpona Heritage T-Shirt — Black', sold: 32 },
-      { name: 'Jamdani Diamond T-Shirt — Maroon', sold: 27 },
+      { name: 'Alpona Heritage T-Shirt: Black', sold: 32 },
+      { name: 'Jamdani Diamond T-Shirt: Maroon', sold: 27 },
       { name: 'Rajshahi Maroon Check Lungi', sold: 24 },
     ],
   };
 }
 
-export function getDemoAdminOrders(): Order[] {
-  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  return [
-    {
-      id: '1',
-      order_no: 'TN2611231042',
-      name: 'Rafiqul Islam',
-      phone: '01711-000000',
-      email: 'rafiq@example.com',
-      address: 'House 12, Road 4, Dhanmondi',
-      district: 'Dhaka',
-      note: 'Call before delivery',
-      payment_method: 'bkash',
-      payment_status: 'pending',
-      payment_ref: '9K4F2XH7QL',
-      payment_sender: '01711000000',
-      status: 'pending',
-      subtotal: 1580,
-      shipping: 70,
-      discount: 0,
-      total: 1650,
-      created_at: now,
-      items: [
-        { name: 'Rajshahi Maroon Check Lungi', variant: 'Size: Standard (2.25 yd)', price: 1190, qty: 1 },
-        { name: 'Rangpur Classic Red Gamcha', variant: 'Size: Regular (1.5 yd)', price: 390, qty: 1 },
-      ],
-    },
-    {
-      id: '2',
-      order_no: 'TN2611231038',
-      name: 'Nusrat Jahan',
-      phone: '01812-000000',
-      email: 'nusrat@example.com',
-      address: 'Agrabad C/A',
-      district: 'Chattogram',
-      note: '',
-      payment_method: 'cod',
-      payment_status: 'unpaid',
-      status: 'confirmed',
-      subtotal: 1580,
-      shipping: 130,
-      discount: 158,
-      coupon: 'WELCOME10',
-      total: 1552,
-      created_at: now,
-      items: [{ name: 'Alpona Heritage T-Shirt — Black', variant: 'Size: M', price: 790, qty: 2 }],
-    },
-  ];
-}
-
-export function getDemoAdminCustomers(): AdminCustomer[] {
-  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  return [
-    { name: 'Rafiqul Islam', email: 'rafiq@example.com', phone: '01711-000000', orders: 3, spent: 4820, created_at: now },
-    { name: 'Nusrat Jahan', email: 'nusrat@example.com', phone: '01812-000000', orders: 2, spent: 3140, created_at: now },
-  ];
-}

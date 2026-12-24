@@ -2,32 +2,42 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { IconChevronDown } from '@/components/Icons';
-import { getDemoAdminOrders } from '@/lib/demo-data';
 import type { Order } from '@/lib/types';
 import { tk, useAdmin } from './AdminShell';
 
 export function OrdersView() {
   const { toast } = useAdmin();
-  const [orders, setOrders] = useState<Order[]>(getDemoAdminOrders);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [ostatus, setOstatus] = useState('');
+  const [query, setQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
-    const r = await fetch('/api/admin/orders' + (ostatus ? `?status=${ostatus}` : '')).catch(() => null);
+    const params = new URLSearchParams();
+    if (ostatus) params.set('status', ostatus);
+    if (appliedQuery) params.set('q', appliedQuery);
+    const qs = params.toString();
+    const r = await fetch('/api/admin/orders' + (qs ? `?${qs}` : '')).catch(() => null);
     if (r?.ok) {
       const d = await r.json();
       if (Array.isArray(d)) setOrders(d);
     }
-  }, [ostatus]);
+  }, [ostatus, appliedQuery]);
 
   useEffect(() => {
     void loadOrders();
   }, [loadOrders]);
 
-  const visibleOrders = useMemo(
-    () => orders.filter((o) => !ostatus || o.status === ostatus),
-    [orders, ostatus]
-  );
+  const visibleOrders = useMemo(() => {
+    const q = appliedQuery.trim().toLowerCase();
+    return orders.filter(
+      (o) =>
+        (!ostatus || o.status === ostatus) &&
+        (!q ||
+          [o.order_no, o.name, o.phone, o.email].join(' ').toLowerCase().includes(q))
+    );
+  }, [orders, ostatus, appliedQuery]);
 
   const updateOrderStatus = async (id: string, status: Order['status']) => {
     try {
@@ -63,6 +73,35 @@ export function OrdersView() {
     <>
       <div className="adm-top">
         <h1>Orders</h1>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAppliedQuery(query.trim());
+          }}
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
+        >
+          <input
+            className="adm-input"
+            placeholder="Search order no, name, phone, email…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button type="submit" className="adm-btn">
+            Search
+          </button>
+          {(query || appliedQuery) && (
+            <button
+              type="button"
+              className="adm-btn o"
+              onClick={() => {
+                setQuery('');
+                setAppliedQuery('');
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </form>
       </div>
       <div className="adm-tabs">
         {['', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'].map((s) => (

@@ -45,15 +45,16 @@ export async function attachUser(req: AuthRequest, _res: Response, next: NextFun
   try {
     const decoded = jwt.verify(token, getSecret()) as { id: string };
     const u = await User.findById(decoded.id).lean();
-    req.user = u
-      ? {
-          id: String(u._id),
-          email: u.email,
-          name: u.name || '',
-          phone: u.phone || '',
-          role: u.role,
-        }
-      : null;
+    req.user =
+      u && !u.blocked
+        ? {
+            id: String(u._id),
+            email: u.email,
+            name: u.name || '',
+            phone: u.phone || '',
+            role: u.role,
+          }
+        : null;
   } catch {
     req.user = null;
   }

@@ -1,7 +1,18 @@
 import { Router } from 'express';
 import { requireAdmin } from '../lib/auth';
-import { DEFAULT_PAYMENTS, getPayments, shapeProduct } from '../lib/store-helpers';
-import { Offer, Order, Product, Setting, User } from '../models';
+import {
+  getEmailConfig,
+  sanitizeEmailConfig,
+  sendTestEmail,
+} from '../lib/mailer';
+import {
+  DEFAULT_PAYMENTS,
+  getOtpConfig,
+  getPayments,
+  sanitizeOtpConfig,
+  shapeProduct,
+} from '../lib/store-helpers';
+import { Category, Offer, Order, Product, Setting, User } from '../models';
 
 export const adminRouter = Router();
 adminRouter.use(requireAdmin);
@@ -51,6 +62,31 @@ function buildOfferFields(b: Body) {
   };
 }
 
+function shapeAdminOrder(o: any) {
+  return {
+    id: String(o._id),
+    order_no: o.orderNo,
+    name: o.name,
+    email: o.email,
+    phone: o.phone,
+    address: o.address,
+    district: o.district,
+    note: o.note,
+    payment_method: o.paymentMethod,
+    payment_ref: o.paymentRef,
+    payment_sender: o.paymentSender,
+    payment_status: o.paymentStatus,
+    status: o.status,
+    subtotal: o.subtotal,
+    discount: o.discount,
+    shipping: o.shipping,
+    total: o.total,
+    coupon: o.coupon,
+    created_at: o.createdAt,
+    items: o.items,
+  };
+}
+
 adminRouter.get('/stats', async (_req, res, next) => {
   try {
     const startOfToday = new Date();
@@ -58,14 +94,53 @@ adminRouter.get('/stats', async (_req, res, next) => {
     const sevenDaysAgo = new Date(Date.now() - 6 * 86_400_000);
     sevenDaysAgo.setHours(0, 0, 0, 0);
 
-    const [allOrders, todayOrders, pending, customers, lowStock, recent, top] = await Promise.all([
+    const [
+      allOrders,
+      todayOrders,
+      pending,
+      customers,
+      newCustomers,
+      activeProducts,
+      lowStockCount,
+      lowStock,
+      recent,
+      top,
+      statusCounts,
+      recentCustomers,
+      repeatCustomers,
+      paymentCounts,
+      activeOffers,
+    ] = await Promise.all([
       Order.find({ status: { $ne: 'cancelled' } }).select('total createdAt').lean(),
       Order.find({ status: { $ne: 'cancelled' }, createdAt: { $gte: startOfToday } }).select('total').lean(),
       Order.countDocuments({ status: 'pending' }),
       User.countDocuments({ role: 'customer' }),
+      User.countDocuments({ role: 'customer', createdAt: { $gte: sevenDaysAgo } }),
+      Product.countDocuments({ active: true }),
+      Product.countDocuments({ active: true, stock: { $lte: 5 } }),
       Product.find({ active: true, stock: { $lte: 5 } }).sort({ stock: 1 }).limit(10).select('name stock').lean(),
       Order.find().sort({ createdAt: -1 }).limit(8).select('orderNo name total status createdAt').lean(),
       Product.find({ active: true }).sort({ sold: -1 }).limit(5).select('name sold').lean(),
+      Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      User.find({ role: 'customer' })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .select('name email phone createdAt')
+        .lean(),
+      Order.aggregate([
+        { $match: { status: { $ne: 'cancelled' } } },
+        { $group: { _id: '$userId', orders: { $sum: 1 } } },
+        { $match: { orders: { $gt: 1 } } },
+        { $count: 'count' },
+      ]),
+      Order.aggregate([
+        { $match: { status: { $ne: 'cancelled' } } },
+        { $group: { _id: '$paymentStatus', count: { $sum: 1 }, total: { $sum: '$total' } } },
+      ]),
+      Offer.countDocuments({
+        active: true,
+        $or: [{ expiresAt: null }, { expiresAt: { $gte: new Date() } }],
+      }),
     ]);
 
     const revenue = allOrders.reduce((s, o) => s + Number(o.total || 0), 0);
@@ -92,6 +167,24 @@ adminRouter.get('/stats', async (_req, res, next) => {
       today_orders: todayOrders.length,
       pending,
       customers,
+      new_customers: newCustomers,
+      repeat_customers: repeatCustomers[0]?.count || 0,
+      active_products: activeProducts,
+      low_stock_count: lowStockCount,
+      status_counts: statusCounts.map((s) => ({ status: String(s._id || 'pending'), count: Number(s.count) })),
+      payment_status_counts: paymentCounts.map((p) => ({
+        status: String(p._id || 'unpaid'),
+        count: Number(p.count),
+        total: Number(p.total || 0),
+      })),
+      active_offers: activeOffers,
+      recent_customers: recentCustomers.map((u) => ({
+        id: String(u._id),
+        name: u.name || '',
+        email: u.email,
+        phone: u.phone || '',
+        created_at: u.createdAt,
+      })),
       days: Array.from(dayMap.entries()).map(([d, data]) => ({ d, ...data })),
       low_stock: lowStock.map((p) => ({ name: p.name, stock: p.stock })),
       recent: recent.map((o) => ({
@@ -103,6 +196,76 @@ adminRouter.get('/stats', async (_req, res, next) => {
       })),
       top: top.map((p) => ({ name: p.name, sold: p.sold })),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/categories', async (_req, res, next) => {
+  try {
+    const [cats, counts] = await Promise.all([
+      Category.find().sort({ createdAt: 1 }).lean(),
+      Product.aggregate([{ $group: { _id: '$categoryId', count: { $sum: 1 } } }]),
+    ]);
+    const countMap = new Map(counts.map((c) => [String(c._id), Number(c.count)]));
+    res.json(
+      cats.map((c) => ({
+        id: String(c._id),
+        slug: c.slug,
+        name: c.name,
+        name_bn: c.nameBn || '',
+        description: c.description || '',
+        image: c.image || '',
+        count: countMap.get(String(c._id)) || 0,
+      }))
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/categories', async (req, res, next) => {
+  try {
+    const b = req.body;
+    if (!b.name) return res.status(400).json({ error: 'Category name required' });
+    let slug = slugify(b.name);
+    if (await Category.exists({ slug })) slug += '-' + Date.now().toString(36);
+    const created = await Category.create({
+      slug,
+      name: String(b.name),
+      nameBn: String(b.name_bn || ''),
+      description: String(b.description || ''),
+      image: String(b.image || ''),
+    });
+    res.json({ ok: true, id: String(created._id), slug });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/categories/:id', async (req, res, next) => {
+  try {
+    const b = req.body;
+    if (!b.name) return res.status(400).json({ error: 'Category name required' });
+    await Category.findByIdAndUpdate(req.params.id, {
+      name: String(b.name),
+      nameBn: String(b.name_bn || ''),
+      description: String(b.description || ''),
+      image: String(b.image || ''),
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/categories/:id', async (req, res, next) => {
+  try {
+    if (await Product.exists({ categoryId: req.params.id })) {
+      return res.status(409).json({ error: 'Move or delete products in this category first' });
+    }
+    await Category.findByIdAndDelete(req.params.id);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
@@ -163,31 +326,15 @@ adminRouter.delete('/products/:id', async (req, res, next) => {
 adminRouter.get('/orders', async (req, res, next) => {
   try {
     const status = String(req.query.status || '');
-    const orders = await Order.find(status ? { status } : {}).sort({ createdAt: -1 }).limit(300).lean();
-    res.json(
-      orders.map((o) => ({
-        id: String(o._id),
-        order_no: o.orderNo,
-        name: o.name,
-        email: o.email,
-        phone: o.phone,
-        address: o.address,
-        district: o.district,
-        note: o.note,
-        payment_method: o.paymentMethod,
-        payment_ref: o.paymentRef,
-        payment_sender: o.paymentSender,
-        payment_status: o.paymentStatus,
-        status: o.status,
-        subtotal: o.subtotal,
-        discount: o.discount,
-        shipping: o.shipping,
-        total: o.total,
-        coupon: o.coupon,
-        created_at: o.createdAt,
-        items: o.items,
-      }))
-    );
+    const q = String(req.query.q || '').trim();
+    const filter: Record<string, unknown> = {};
+    if (status) filter.status = status;
+    if (q) {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ orderNo: rx }, { name: rx }, { phone: rx }, { email: rx }];
+    }
+    const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(300).lean();
+    res.json(orders.map(shapeAdminOrder));
   } catch (err) {
     next(err);
   }
@@ -306,6 +453,7 @@ adminRouter.get('/customers', async (_req, res, next) => {
             _id: '$userId',
             orders: { $sum: 1 },
             spent: { $sum: { $cond: [{ $ne: ['$status', 'cancelled'] }, '$total', 0] } },
+            last_order_at: { $max: '$createdAt' },
           },
         },
       ]),
@@ -321,6 +469,8 @@ adminRouter.get('/customers', async (_req, res, next) => {
           phone: u.phone || '',
           orders: st ? st.orders : 0,
           spent: st ? st.spent : 0,
+          blocked: Boolean(u.blocked),
+          last_order_at: st ? st.last_order_at : null,
           created_at: u.createdAt,
         };
       })
@@ -330,11 +480,44 @@ adminRouter.get('/customers', async (_req, res, next) => {
   }
 });
 
+adminRouter.put('/customers/:id/block', async (req, res, next) => {
+  try {
+    const blocked = Boolean(req.body.blocked);
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, role: 'customer' },
+      { blocked },
+      { new: true }
+    );
+    if (!user) return res.status(404).json({ error: 'Customer not found' });
+    res.json({ ok: true, blocked });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/customers/:id/orders', async (req, res, next) => {
+  try {
+    const orders = await Order.find({ userId: req.params.id }).sort({ createdAt: -1 }).lean();
+    res.json(orders.map(shapeAdminOrder));
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/settings', async (_req, res, next) => {
   try {
-    const [rows, payments] = await Promise.all([Setting.find().lean(), getPayments()]);
-    const obj = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-    res.json({ ...obj, payments });
+    const [rows, payments, otp, email] = await Promise.all([
+      Setting.find().lean(),
+      getPayments(),
+      getOtpConfig(),
+      getEmailConfig(),
+    ]);
+    const obj = Object.fromEntries(
+      rows
+        .filter((r) => !['payments', 'otp', 'email', 'sms'].includes(r.key))
+        .map((r) => [r.key, r.value])
+    );
+    res.json({ ...obj, payments, otp, email });
   } catch (err) {
     next(err);
   }
@@ -347,11 +530,14 @@ adminRouter.put('/settings', async (req, res, next) => {
     if (Array.isArray(b.payments)) {
       const clean = b.payments
         .filter((p: { id?: string }) => DEFAULT_PAYMENTS.some((d) => d.id === p.id))
-        .map((p: { id: string; enabled?: boolean; number?: string; qr?: string }) => ({
+        .map((p: { id: string; enabled?: boolean; number?: string; qr?: string; account_type?: string }) => ({
           id: p.id,
           enabled: p.enabled ? 1 : 0,
           number: String(p.number || '').slice(0, 40),
-          qr: String(p.qr || '').slice(0, 200),
+          qr: String(p.qr || '').slice(0, 1_500_000),
+          account_type: ['personal', 'agent', 'merchant'].includes(String(p.account_type || ''))
+            ? String(p.account_type)
+            : '',
         }));
       updates.push(
         Setting.updateOne({ key: 'payments' }, { $set: { key: 'payments', value: clean } }, { upsert: true })
@@ -364,9 +550,40 @@ adminRouter.put('/settings', async (req, res, next) => {
         );
       }
     }
+    if (b.email && typeof b.email === 'object') {
+      updates.push(
+        Setting.updateOne(
+          { key: 'email' },
+          { $set: { key: 'email', value: sanitizeEmailConfig(b.email) } },
+          { upsert: true }
+        )
+      );
+    }
+    if (b.otp && typeof b.otp === 'object') {
+      updates.push(
+        Setting.updateOne(
+          { key: 'otp' },
+          { $set: { key: 'otp', value: sanitizeOtpConfig(b.otp) } },
+          { upsert: true }
+        )
+      );
+    }
     await Promise.all(updates);
     res.json({ ok: true });
   } catch (err) {
     next(err);
+  }
+});
+
+adminRouter.post('/email/test', async (req, res) => {
+  try {
+    const to = String(req.body.to || req.body.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
+    }
+    await sendTestEmail(to);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to send email' });
   }
 });

@@ -15,7 +15,7 @@ const orderItemSchema = new Schema(
 const orderSchema = new Schema(
   {
     orderNo: { type: String, required: true, unique: true },
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     name: { type: String, required: true },
     email: { type: String, required: true },
     phone: { type: String, required: true },
@@ -41,6 +41,10 @@ const orderSchema = new Schema(
   },
   { timestamps: true }
 );
+
+orderSchema.index({ userId: 1, createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ status: 1, paymentStatus: 1 });
 
 export type IOrder = InferSchemaType<typeof orderSchema>;
 

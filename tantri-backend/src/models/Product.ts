@@ -24,6 +24,10 @@ const productSchema = new Schema(
   { timestamps: true }
 );
 
+productSchema.index({ active: 1, categoryId: 1 });
+productSchema.index({ active: 1, featured: 1 });
+productSchema.index({ active: 1, sold: -1 });
+
 export type IProduct = InferSchemaType<typeof productSchema>;
 
 export const Product: Model<IProduct> =

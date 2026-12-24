@@ -66,6 +66,27 @@ export interface PaymentMethodConfig {
   label_bn: string;
   number: string;
   qr: string;
+  account_type: string;
+}
+
+export interface OtpConfig {
+  valid_seconds: number;
+  max_attempts: number;
+  resend_wait_seconds: number;
+  codes_per_email_per_day: number;
+  codes_per_ip_per_day: number;
+  signups_per_ip_per_day: number;
+}
+
+export interface EmailConfig {
+  enabled: boolean | number;
+  host: string;
+  port: number;
+  secure: boolean | number;
+  user: string;
+  pass: string;
+  from_name: string;
+  from_email: string;
 }
 
 export interface StoreConfig {
@@ -127,6 +148,14 @@ export interface AdminStats {
   today_orders: number;
   pending: number;
   customers: number;
+  new_customers: number;
+  repeat_customers: number;
+  active_products: number;
+  low_stock_count: number;
+  status_counts: { status: string; count: number }[];
+  payment_status_counts: { status: string; count: number; total: number }[];
+  active_offers: number;
+  recent_customers: { id: string; name: string; email: string; phone: string; created_at: string }[];
   days: { d: string; v: number; n: number }[];
   low_stock: { name: string; stock: number }[];
   recent: { order_no: string; name: string; total: number; status: string; created_at: string }[];
@@ -134,10 +163,13 @@ export interface AdminStats {
 }
 
 export interface AdminCustomer {
+  id: string;
   name: string;
   email: string;
   phone: string;
   orders: number;
   spent: number;
+  blocked?: boolean;
+  last_order_at?: string | null;
   created_at: string;
 }
