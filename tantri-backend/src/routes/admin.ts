@@ -12,6 +12,45 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'item';
 
+type Body = Record<string, any>;
+
+function buildProductFields(b: Body, sku: string) {
+  return {
+    name: String(b.name),
+    nameBn: String(b.name_bn || ''),
+    categoryId: b.category_id,
+    description: String(b.description || ''),
+    descriptionBn: String(b.description_bn || ''),
+    price: Number(b.price),
+    salePrice: b.sale_price ? Number(b.sale_price) : null,
+    stock: Number(b.stock || 0),
+    sku: String(b.sku || sku),
+    images: Array.isArray(b.images) ? b.images : [],
+    sizes: Array.isArray(b.sizes) ? b.sizes : [],
+    colors: Array.isArray(b.colors) ? b.colors : [],
+    material: String(b.material || ''),
+    origin: String(b.origin || 'Made in Bangladesh'),
+    featured: Boolean(b.featured),
+    active: b.active !== false && b.active !== 0,
+  };
+}
+
+function buildOfferFields(b: Body) {
+  return {
+    code: String(b.code || '').trim().toUpperCase(),
+    title: String(b.title || ''),
+    titleBn: String(b.title_bn || ''),
+    type: b.type === 'flat' ? 'flat' : 'percent',
+    value: Number(b.value || 0),
+    minOrder: Number(b.min_order || 0),
+    maxDiscount: b.max_discount ? Number(b.max_discount) : null,
+    expiresAt: b.expires_at ? new Date(b.expires_at) : null,
+    usageLimit: b.usage_limit ? Number(b.usage_limit) : null,
+    active: b.active !== false && b.active !== 0,
+    showBanner: Boolean(b.show_banner),
+  };
+}
+
 adminRouter.get('/stats', async (_req, res, next) => {
   try {
     const startOfToday = new Date();
@@ -89,22 +128,7 @@ adminRouter.post('/products', async (req, res, next) => {
 
     const created = await Product.create({
       slug,
-      name: String(b.name),
-      nameBn: String(b.name_bn || ''),
-      categoryId: b.category_id,
-      description: String(b.description || ''),
-      descriptionBn: String(b.description_bn || ''),
-      price: Number(b.price),
-      salePrice: b.sale_price ? Number(b.sale_price) : null,
-      stock: Number(b.stock || 0),
-      sku: String(b.sku || 'TN-' + Date.now().toString().slice(-5)),
-      images: Array.isArray(b.images) ? b.images : [],
-      sizes: Array.isArray(b.sizes) ? b.sizes : [],
-      colors: Array.isArray(b.colors) ? b.colors : [],
-      material: String(b.material || ''),
-      origin: String(b.origin || 'Made in Bangladesh'),
-      featured: Boolean(b.featured),
-      active: b.active !== false && b.active !== 0,
+      ...buildProductFields(b, 'TN-' + Date.now().toString().slice(-5)),
     });
     res.json({ ok: true, id: String(created._id) });
   } catch (err) {
@@ -115,24 +139,7 @@ adminRouter.post('/products', async (req, res, next) => {
 adminRouter.put('/products/:id', async (req, res, next) => {
   try {
     const b = req.body;
-    await Product.findByIdAndUpdate(req.params.id, {
-      name: String(b.name),
-      nameBn: String(b.name_bn || ''),
-      categoryId: b.category_id,
-      description: String(b.description || ''),
-      descriptionBn: String(b.description_bn || ''),
-      price: Number(b.price),
-      salePrice: b.sale_price ? Number(b.sale_price) : null,
-      stock: Number(b.stock || 0),
-      sku: String(b.sku || ''),
-      images: Array.isArray(b.images) ? b.images : [],
-      sizes: Array.isArray(b.sizes) ? b.sizes : [],
-      colors: Array.isArray(b.colors) ? b.colors : [],
-      material: String(b.material || ''),
-      origin: String(b.origin || 'Made in Bangladesh'),
-      featured: Boolean(b.featured),
-      active: b.active !== false && b.active !== 0,
-    });
+    await Product.findByIdAndUpdate(req.params.id, buildProductFields(b, ''));
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -197,13 +204,17 @@ adminRouter.put('/orders/:id/status', async (req, res, next) => {
     if (!order) return res.status(404).json({ error: 'Not found' });
 
     if (status === 'cancelled' && order.status !== 'cancelled') {
-      for (const i of order.items) {
-        await Product.findByIdAndUpdate(i.productId, { $inc: { stock: i.qty, sold: -i.qty } });
-      }
+      await Promise.all(
+        order.items.map((i) =>
+          Product.findByIdAndUpdate(i.productId, { $inc: { stock: i.qty, sold: -i.qty } })
+        )
+      );
     } else if (order.status === 'cancelled' && status !== 'cancelled') {
-      for (const i of order.items) {
-        await Product.findByIdAndUpdate(i.productId, { $inc: { stock: -i.qty, sold: i.qty } });
-      }
+      await Promise.all(
+        order.items.map((i) =>
+          Product.findByIdAndUpdate(i.productId, { $inc: { stock: -i.qty, sold: i.qty } })
+        )
+      );
     }
 
     order.status = status;
@@ -259,19 +270,7 @@ adminRouter.post('/offers', async (req, res, next) => {
     const value = Number(b.value || 0);
     if (!code || value <= 0) return res.status(400).json({ error: 'Code and value required' });
 
-    await Offer.create({
-      code,
-      title: String(b.title || ''),
-      titleBn: String(b.title_bn || ''),
-      type: b.type === 'flat' ? 'flat' : 'percent',
-      value,
-      minOrder: Number(b.min_order || 0),
-      maxDiscount: b.max_discount ? Number(b.max_discount) : null,
-      expiresAt: b.expires_at ? new Date(b.expires_at) : null,
-      usageLimit: b.usage_limit ? Number(b.usage_limit) : null,
-      active: b.active !== false && b.active !== 0,
-      showBanner: Boolean(b.show_banner),
-    });
+    await Offer.create(buildOfferFields(b));
     res.json({ ok: true });
   } catch {
     res.status(400).json({ error: 'Coupon code already exists' });
@@ -281,19 +280,7 @@ adminRouter.post('/offers', async (req, res, next) => {
 adminRouter.put('/offers/:id', async (req, res, next) => {
   try {
     const b = req.body;
-    await Offer.findByIdAndUpdate(req.params.id, {
-      code: String(b.code || '').trim().toUpperCase(),
-      title: String(b.title || ''),
-      titleBn: String(b.title_bn || ''),
-      type: b.type === 'flat' ? 'flat' : 'percent',
-      value: Number(b.value || 0),
-      minOrder: Number(b.min_order || 0),
-      maxDiscount: b.max_discount ? Number(b.max_discount) : null,
-      expiresAt: b.expires_at ? new Date(b.expires_at) : null,
-      usageLimit: b.usage_limit ? Number(b.usage_limit) : null,
-      active: b.active !== false && b.active !== 0,
-      showBanner: Boolean(b.show_banner),
-    });
+    await Offer.findByIdAndUpdate(req.params.id, buildOfferFields(b));
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -356,6 +343,7 @@ adminRouter.get('/settings', async (_req, res, next) => {
 adminRouter.put('/settings', async (req, res, next) => {
   try {
     const b = req.body;
+    const updates: Promise<unknown>[] = [];
     if (Array.isArray(b.payments)) {
       const clean = b.payments
         .filter((p: { id?: string }) => DEFAULT_PAYMENTS.some((d) => d.id === p.id))
@@ -365,13 +353,18 @@ adminRouter.put('/settings', async (req, res, next) => {
           number: String(p.number || '').slice(0, 40),
           qr: String(p.qr || '').slice(0, 200),
         }));
-      await Setting.updateOne({ key: 'payments' }, { $set: { key: 'payments', value: clean } }, { upsert: true });
+      updates.push(
+        Setting.updateOne({ key: 'payments' }, { $set: { key: 'payments', value: clean } }, { upsert: true })
+      );
     }
     for (const k of ['shipping_dhaka', 'shipping_outside', 'free_over', 'phone']) {
       if (k in b) {
-        await Setting.updateOne({ key: k }, { $set: { key: k, value: String(b[k]) } }, { upsert: true });
+        updates.push(
+          Setting.updateOne({ key: k }, { $set: { key: k, value: String(b[k]) } }, { upsert: true })
+        );
       }
     }
+    await Promise.all(updates);
     res.json({ ok: true });
   } catch (err) {
     next(err);

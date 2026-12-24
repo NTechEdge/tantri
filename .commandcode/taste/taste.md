@@ -1,0 +1,1 @@
+- When asked to optimize/refactor code, prefers strictly behavior-preserving changes — no logical or functional changes. Confidence: 0.6

@@ -45,11 +45,9 @@ function ShopContent() {
   }, [cat, sort, q]);
 
   const catName = cur ? (lang === 'bn' ? cur.name_bn : cur.name) : '';
-  const catDesc = cur
-    ? t('cat_' + cur.slug) === 'cat_' + cur.slug
-      ? cur.description
-      : t('cat_' + cur.slug)
-    : t('tagline_all');
+  const catKey = cur ? 'cat_' + cur.slug : '';
+  const catT = catKey ? t(catKey) : '';
+  const catDesc = cur ? (catT === catKey ? cur.description : catT) : t('tagline_all');
 
   const onSortChange = (nextSort: string) => {
     const params = new URLSearchParams(searchParams.toString());

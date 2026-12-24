@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { DEMO_CATEGORIES, DEMO_CONFIG, DEMO_OFFERS } from '@/lib/demo-data';
 import { priceOf, t as tr } from '@/lib/i18n';
 import type { CartItem, Category, Lang, Offer, Product, StoreConfig, User } from '@/lib/types';
@@ -95,116 +95,148 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const persistCart = (next: CartItem[]) => {
+  const persistCart = useCallback((next: CartItem[]) => {
     setCart(next);
     localStorage.setItem('tantri_cart', JSON.stringify(next));
-  };
+  }, []);
 
-  const toggleLang = () => {
+  const toggleLang = useCallback(() => {
     const next: Lang = lang === 'bn' ? 'en' : 'bn';
     setLang(next);
     localStorage.setItem('tantri_lang', next);
-  };
+  }, [lang]);
 
-  const addToCart = (p: Product, opts: { size?: string; color?: string; qty?: number; silent?: boolean } = {}) => {
-    const key = [p.id, opts.size || '', opts.color || ''].join('|');
-    const qtyToAdd = opts.qty || 1;
-    const existing = cart.find((i) => i.key === key);
-    let next: CartItem[];
-    if (existing) {
-      next = cart.map((i) => (i.key === key ? { ...i, qty: Math.min(i.qty + qtyToAdd, p.stock) } : i));
-    } else {
-      next = [
-        ...cart,
-        {
-          key,
-          id: p.id,
-          slug: p.slug,
-          name: p.name,
-          name_bn: p.name_bn,
-          image: p.images[0] || '/img/logo-mark.svg',
-          price: priceOf(p),
-          size: opts.size,
-          color: opts.color,
-          qty: qtyToAdd,
-          stock: p.stock,
-        },
-      ];
-    }
-    persistCart(next);
-    toast(t('added'));
-    if (!opts.silent) setCartOpen(true);
-  };
+  const addToCart = useCallback(
+    (p: Product, opts: { size?: string; color?: string; qty?: number; silent?: boolean } = {}) => {
+      const key = [p.id, opts.size || '', opts.color || ''].join('|');
+      const qtyToAdd = opts.qty || 1;
+      const existing = cart.find((i) => i.key === key);
+      let next: CartItem[];
+      if (existing) {
+        next = cart.map((i) => (i.key === key ? { ...i, qty: Math.min(i.qty + qtyToAdd, p.stock) } : i));
+      } else {
+        next = [
+          ...cart,
+          {
+            key,
+            id: p.id,
+            slug: p.slug,
+            name: p.name,
+            name_bn: p.name_bn,
+            image: p.images[0] || '/img/logo-mark.svg',
+            price: priceOf(p),
+            size: opts.size,
+            color: opts.color,
+            qty: qtyToAdd,
+            stock: p.stock,
+          },
+        ];
+      }
+      persistCart(next);
+      toast(t('added'));
+      if (!opts.silent) setCartOpen(true);
+    },
+    [cart, persistCart, toast, t]
+  );
 
-  const updateQty = (idx: number, delta: number) => {
-    const item = cart[idx];
-    if (!item) return;
-    if (delta < 0 && item.qty <= 1) {
+  const updateQty = useCallback(
+    (idx: number, delta: number) => {
+      const item = cart[idx];
+      if (!item) return;
+      if (delta < 0 && item.qty <= 1) {
+        persistCart(cart.filter((_, i) => i !== idx));
+        return;
+      }
+      if (delta > 0 && item.qty >= item.stock) {
+        toast(t('no_stock'));
+        return;
+      }
+      persistCart(cart.map((x, i) => (i === idx ? { ...x, qty: x.qty + delta } : x)));
+    },
+    [cart, persistCart, toast, t]
+  );
+
+  const removeItem = useCallback(
+    (idx: number) => {
       persistCart(cart.filter((_, i) => i !== idx));
-      return;
-    }
-    if (delta > 0 && item.qty >= item.stock) {
-      toast(t('no_stock'));
-      return;
-    }
-    persistCart(cart.map((x, i) => (i === idx ? { ...x, qty: x.qty + delta } : x)));
-  };
+    },
+    [cart, persistCart]
+  );
 
-  const removeItem = (idx: number) => {
-    persistCart(cart.filter((_, i) => i !== idx));
-  };
+  const clearCart = useCallback(() => persistCart([]), [persistCart]);
 
-  const clearCart = () => persistCart([]);
+  const subtotal = useMemo(() => cart.reduce((a, i) => a + i.price * i.qty, 0), [cart]);
 
-  const subtotal = cart.reduce((a, i) => a + i.price * i.qty, 0);
-
-  const openLogin = (cb?: () => void) => {
+  const openLogin = useCallback((cb?: () => void) => {
     setAfterLoginCb(() => cb || null);
     setLoginOpen(true);
-  };
+  }, []);
 
-  const closeLogin = () => {
+  const closeLogin = useCallback(() => {
     setLoginOpen(false);
     setAfterLoginCb(null);
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
     toast(t('logged_out'));
-  };
+  }, [toast, t]);
 
-  return (
-    <StoreContext.Provider
-      value={{
-        lang,
-        toggleLang,
-        t,
-        user,
-        setUser,
-        cfg,
-        cats,
-        bannerOffer,
-        cart,
-        addToCart,
-        updateQty,
-        removeItem,
-        clearCart,
-        subtotal,
-        cartOpen,
-        setCartOpen,
-        loginOpen,
-        openLogin,
-        closeLogin,
-        afterLoginCb,
-        toastMsg,
-        toast,
-        logout,
-      }}
-    >
-      {children}
-    </StoreContext.Provider>
+  const value = useMemo<StoreContextValue>(
+    () => ({
+      lang,
+      toggleLang,
+      t,
+      user,
+      setUser,
+      cfg,
+      cats,
+      bannerOffer,
+      cart,
+      addToCart,
+      updateQty,
+      removeItem,
+      clearCart,
+      subtotal,
+      cartOpen,
+      setCartOpen,
+      loginOpen,
+      openLogin,
+      closeLogin,
+      afterLoginCb,
+      toastMsg,
+      toast,
+      logout,
+    }),
+    [
+      lang,
+      toggleLang,
+      t,
+      user,
+      setUser,
+      cfg,
+      cats,
+      bannerOffer,
+      cart,
+      addToCart,
+      updateQty,
+      removeItem,
+      clearCart,
+      subtotal,
+      cartOpen,
+      setCartOpen,
+      loginOpen,
+      openLogin,
+      closeLogin,
+      afterLoginCb,
+      toastMsg,
+      toast,
+      logout,
+    ]
   );
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
 export function useStore() {

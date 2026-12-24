@@ -16,9 +16,12 @@ export async function getSetting<T = string>(key: string, fallback: T): Promise<
 
 export async function getPayments(): Promise<PaymentMethodConfig[]> {
   const saved = await getSetting<Partial<PaymentMethodConfig>[]>('payments', []);
+  const savedById = new Map(
+    (Array.isArray(saved) ? saved : []).filter((x) => x?.id).map((x) => [x.id!, x])
+  );
   return DEFAULT_PAYMENTS.map((d) => ({
     ...d,
-    ...(Array.isArray(saved) ? saved.find((x) => x.id === d.id) || {} : {}),
+    ...(savedById.get(d.id) || {}),
   }));
 }
 
@@ -74,7 +77,9 @@ export async function calcCoupon(code: string | null | undefined, subtotal: numb
 export async function shippingFor(district: string, subtotal: number): Promise<number> {
   const freeOver = Number(await getSetting('free_over', '3000'));
   if (subtotal >= freeOver) return 0;
-  const dhaka = Number(await getSetting('shipping_dhaka', '70'));
-  const outside = Number(await getSetting('shipping_outside', '130'));
-  return /dhaka/i.test(district) ? dhaka : outside;
+  const [dhaka, outside] = await Promise.all([
+    getSetting('shipping_dhaka', '70'),
+    getSetting('shipping_outside', '130'),
+  ]);
+  return /dhaka/i.test(district) ? Number(dhaka) : Number(outside);
 }

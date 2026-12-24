@@ -215,15 +215,17 @@ export const T: Record<string, [string, string]> = {
 };
 
 const BNDIG = '০১২৩৪৫৬৭৮৯';
+const PLACEHOLDER_RE = /\{(\d)\}/g;
+const DIGIT_RE = /\d/g;
 
 export function t(lang: Lang, key: string, ...args: (string | number)[]): string {
   const entry = T[key];
   const raw = entry ? entry[lang === 'bn' ? 0 : 1] : key;
-  return raw.replace(/\{(\d)\}/g, (_, i) => String(args[+i] ?? ''));
+  return raw.replace(PLACEHOLDER_RE, (_, i) => String(args[+i] ?? ''));
 }
 
 export function num(lang: Lang, v: string | number): string {
-  return lang === 'bn' ? String(v).replace(/\d/g, (d) => BNDIG[+d]) : String(v);
+  return lang === 'bn' ? String(v).replace(DIGIT_RE, (d) => BNDIG[+d]) : String(v);
 }
 
 export function money(lang: Lang, n: number): string {

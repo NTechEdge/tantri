@@ -40,7 +40,7 @@ ordersRouter.get('/', requireUser, async (req: AuthRequest, res, next) => {
 ordersRouter.post('/', requireUser, async (req: AuthRequest, res, next) => {
   try {
     const b = req.body;
-    const items = Array.isArray(b.items) ? b.items : [];
+    const items: Record<string, any>[] = Array.isArray(b.items) ? b.items : [];
     const name = String(b.name || '').trim();
     const phone = String(b.phone || '').trim();
     const address = String(b.address || '').trim();
@@ -75,13 +75,20 @@ ordersRouter.post('/', requireUser, async (req: AuthRequest, res, next) => {
     const lines: { productId: unknown; name: string; variant: string; price: number; qty: number; image: string }[] = [];
     let subtotal = 0;
 
-    for (const it of items) {
-      const idStr = String(it.id || '');
-      const p = mongoose.Types.ObjectId.isValid(idStr)
-        ? await Product.findOne({ _id: idStr, active: true })
-        : it.slug
-          ? await Product.findOne({ slug: String(it.slug), active: true })
-          : null;
+    const products = await Promise.all(
+      items.map((it) => {
+        const idStr = String(it.id || '');
+        if (mongoose.Types.ObjectId.isValid(idStr)) {
+          return Product.findOne({ _id: idStr, active: true });
+        }
+        if (it.slug) return Product.findOne({ slug: String(it.slug), active: true });
+        return Promise.resolve(null);
+      })
+    );
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx];
+      const p = products[idx];
       const qty = Math.max(1, Math.min(Number(it.qty || 1), 20));
       if (!p) return res.status(400).json({ error: 'A product in your cart is no longer available' });
       if (p.stock < qty) return res.status(400).json({ error: `Only ${p.stock} left of "${p.name}"` });
@@ -127,9 +134,9 @@ ordersRouter.post('/', requireUser, async (req: AuthRequest, res, next) => {
       items: lines,
     });
 
-    for (const l of lines) {
-      await Product.findByIdAndUpdate(l.productId, { $inc: { stock: -l.qty, sold: l.qty } });
-    }
+    await Promise.all(
+      lines.map((l) => Product.findByIdAndUpdate(l.productId, { $inc: { stock: -l.qty, sold: l.qty } }))
+    );
     if (cp.offer) {
       cp.offer.used += 1;
       await cp.offer.save();

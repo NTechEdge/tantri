@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { IconChevronDown } from '@/components/Icons';
 import { getDemoAdminOrders } from '@/lib/demo-data';
 import type { Order } from '@/lib/types';
@@ -23,6 +23,11 @@ export function OrdersView() {
   useEffect(() => {
     void loadOrders();
   }, [loadOrders]);
+
+  const visibleOrders = useMemo(
+    () => orders.filter((o) => !ostatus || o.status === ostatus),
+    [orders, ostatus]
+  );
 
   const updateOrderStatus = async (id: string, status: Order['status']) => {
     try {
@@ -79,9 +84,7 @@ export function OrdersView() {
             </tr>
           </thead>
           <tbody>
-            {orders
-              .filter((o) => !ostatus || o.status === ostatus)
-              .map((o) => (
+            {visibleOrders.map((o) => (
                 <React.Fragment key={o.id}>
                   <tr
                     className="hv"

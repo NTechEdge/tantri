@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   IconBox,
   IconChart,
@@ -51,10 +51,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [view, setView] = useState<AdminView>('dashboard');
   const [toastMsg, setToastMsg] = useState('');
 
-  const toast = (m: string) => {
+  const toast = useCallback((m: string) => {
     setToastMsg(m);
     setTimeout(() => setToastMsg(''), 2400);
-  };
+  }, []);
 
   useEffect(() => {
     fetch('/api/me')

@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { memo } from 'react';
 import { num, pct, priceOf, tk } from '@/lib/i18n';
 import type { Product } from '@/lib/types';
 import { useStore } from './StoreProvider';
 
-export function ProductCard({ product }: { product: Product }) {
+export const ProductCard = memo(function ProductCard({ product }: { product: Product }) {
   const { lang, t, cats } = useStore();
   const title = lang === 'bn' && product.name_bn ? product.name_bn : product.name;
   const discountPct = pct(product);
@@ -34,4 +35,4 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
     </article>
   );
-}
+});

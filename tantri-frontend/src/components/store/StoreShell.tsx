@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { IconBag, IconClose, IconMenu, IconSearch, IconSparkle, IconUser } from '@/components/Icons';
 import { money, num, tk } from '@/lib/i18n';
 import { useStore } from './StoreProvider';
@@ -157,7 +157,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const catParam = searchParams.get('category') || '';
 
-  const cartCount = cart.reduce((a, i) => a + i.qty, 0);
+  const cartCount = useMemo(() => cart.reduce((a, i) => a + i.qty, 0), [cart]);
 
   const onSearch = (e: React.FormEvent) => {
     e.preventDefault();

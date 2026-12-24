@@ -38,10 +38,12 @@ catalogRouter.get('/config', async (_req, res, next) => {
 
 catalogRouter.get('/categories', async (_req, res, next) => {
   try {
-    const cats = await Category.find().lean();
-    const counts = await Product.aggregate([
-      { $match: { active: true } },
-      { $group: { _id: '$categoryId', count: { $sum: 1 } } },
+    const [cats, counts] = await Promise.all([
+      Category.find().lean(),
+      Product.aggregate([
+        { $match: { active: true } },
+        { $group: { _id: '$categoryId', count: { $sum: 1 } } },
+      ]),
     ]);
     const countMap = new Map(counts.map((c) => [String(c._id), Number(c.count)]));
     res.json(

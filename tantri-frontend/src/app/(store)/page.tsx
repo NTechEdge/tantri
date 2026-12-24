@@ -11,7 +11,7 @@ import type { Offer, Product } from '@/lib/types';
 
 export default function HomePage() {
   const { lang, t, cfg, cats, toast } = useStore();
-  const [featured, setFeatured] = useState<Product[]>(DEMO_PRODUCTS.filter((p) => p.featured));
+  const [featured, setFeatured] = useState<Product[]>(() => DEMO_PRODUCTS.filter((p) => p.featured));
   const [offers, setOffers] = useState<Offer[]>(DEMO_OFFERS);
 
   useEffect(() => {
